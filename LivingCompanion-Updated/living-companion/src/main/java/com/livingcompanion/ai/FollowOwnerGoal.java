@@ -40,11 +40,16 @@ public final class FollowOwnerGoal extends Goal {
         return companion.distanceToSqr(owner) > square(CompanionConfig.FOLLOW_STOP_DISTANCE.get());
     }
 
+    /** Retreat orders consistently use the faster pace on every navigation refresh. */
+    private double effectiveSpeed() {
+        return companion.getCommand() == CompanionEntity.Command.RETREAT ? speed * 1.35D : speed;
+    }
+
     @Override
     public void start() {
         lastProgressPosition = companion.position();
         stuckTicks = 0;
-        if (owner != null) companion.getNavigation().moveTo(owner, companion.getCommand() == CompanionEntity.Command.RETREAT ? speed * 1.35D : speed);
+        if (owner != null) companion.getNavigation().moveTo(owner, effectiveSpeed());
     }
 
     @Override
@@ -61,7 +66,7 @@ public final class FollowOwnerGoal extends Goal {
         companion.getLookControl().setLookAt(owner, 30.0F, 30.0F);
 
         if (companion.tickCount % 10 == 0) {
-            companion.getNavigation().moveTo(owner, speed);
+            companion.getNavigation().moveTo(owner, effectiveSpeed());
         }
 
         // Detect stalled navigation. A small position threshold ignores normal
@@ -82,7 +87,7 @@ public final class FollowOwnerGoal extends Goal {
         if (stuckTicks >= 40 && gameTime >= nextRecoveryTime) {
             nextRecoveryTime = gameTime + 40L;
             companion.getNavigation().stop();
-            companion.getNavigation().moveTo(owner, speed);
+            companion.getNavigation().moveTo(owner, effectiveSpeed());
         }
 
         // A blocked path can strand the companion several chunks behind.
