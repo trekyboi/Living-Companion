@@ -90,35 +90,28 @@ public final class FollowOwnerGoal extends Goal {
             companion.getNavigation().moveTo(owner, effectiveSpeed());
         }
 
-        // A blocked path can strand the companion several chunks behind.
-        // Use Minecraft's collision-aware random teleport as a recovery fallback.
+        // Both prolonged obstruction and excessive distance use the same
+        // collision-aware recovery. Keeping one path avoids duplicated cooldown
+        // and navigation-reset logic.
         double configuredTeleportDistance = CompanionConfig.TELEPORT_DISTANCE.get();
+        boolean blockedRecovery = stuckTicks >= 100 && distanceToOwner > square(8.0D);
+        boolean longDistanceCatchUp = distanceToOwner > square(configuredTeleportDistance);
         if (configuredTeleportDistance > 0.0D
-                && stuckTicks >= 100
-                && distanceToOwner > square(8.0D)
+                && (blockedRecovery || longDistanceCatchUp)
                 && gameTime >= nextTeleportTime) {
-            double x = owner.getX() + (companion.getRandom().nextDouble() - 0.5D) * 2.0D;
-            double z = owner.getZ() + (companion.getRandom().nextDouble() - 0.5D) * 2.0D;
-            nextTeleportTime = gameTime + 100L;
-            if (companion.randomTeleport(x, owner.getY(), z, true)) {
-                companion.getNavigation().stop();
-                lastProgressPosition = companion.position();
-                stuckTicks = 0;
-            }
+            tryTeleportNearOwner(owner, gameTime);
         }
+    }
 
-        // Preserve the existing long-distance catch-up behavior.
-        if (configuredTeleportDistance > 0.0D
-                && distanceToOwner > square(configuredTeleportDistance)
-                && gameTime >= nextTeleportTime) {
-            double x = owner.getX() + (companion.getRandom().nextDouble() - 0.5D) * 2.0D;
-            double z = owner.getZ() + (companion.getRandom().nextDouble() - 0.5D) * 2.0D;
-            nextTeleportTime = gameTime + 100L;
-            if (companion.randomTeleport(x, owner.getY(), z, true)) {
-                companion.getNavigation().stop();
-                lastProgressPosition = companion.position();
-                stuckTicks = 0;
-            }
+    /** Performs the shared safe catch-up teleport and resets recovery state on success. */
+    private void tryTeleportNearOwner(Player owner, long gameTime) {
+        double x = owner.getX() + (companion.getRandom().nextDouble() - 0.5D) * 2.0D;
+        double z = owner.getZ() + (companion.getRandom().nextDouble() - 0.5D) * 2.0D;
+        nextTeleportTime = gameTime + 100L;
+        if (companion.randomTeleport(x, owner.getY(), z, true)) {
+            companion.getNavigation().stop();
+            lastProgressPosition = companion.position();
+            stuckTicks = 0;
         }
     }
 
